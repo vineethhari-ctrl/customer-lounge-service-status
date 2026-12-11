@@ -3,7 +3,7 @@
 // (see config.ts): put its value in `extra` and list { id, header } in COLUMNS.
 import type { ReactNode } from "react";
 import type { Column } from "./components/DataTable";
-import { DeptTag } from "./components/Pill";
+import { DeptTag, Pill } from "./components/Pill";
 import { COLUMNS, STAGES, type ColumnSpec, type ScreenId } from "./config";
 import type { ScreenRow } from "./data/types";
 import { fmt12, fmtDateTime, stageIndex } from "./logic";
@@ -15,12 +15,14 @@ const REGISTRY: Record<string, Def> = {
   no: { header: "#", weight: 4, className: "font-mono text-ink-3", render: (r, c) => c.rowNo(r) },
   apptTime: { header: "Appointment Time", weight: 12, className: "font-mono font-semibold text-brand", render: (r) => fmt12(r.slot) },
   gateIn: { header: "Gate-in Time", weight: 11, className: "font-mono font-semibold text-brand", render: (r) => fmt12(r.arrivedAt) },
-  regNo: { header: "Registration", weight: 12, className: "font-mono font-semibold text-ink", render: (r) => r.regNo },
+  regNo: { header: "Registration No.", weight: 13, className: "font-mono font-semibold text-ink", render: (r) => r.regNo },
   model: { header: "Model", weight: 9, className: "font-semibold text-brand", render: (r) => r.model },
   customer: { header: "Customer", weight: 16, className: "font-semibold text-ink", render: (r) => r.customer },
   advisor: { header: "Service Advisor", weight: 15, render: (r) => r.advisor },
   visitReason: { header: "Visit Reason", weight: 14, render: (r) => r.jobType },
   department: { header: "Department", weight: 11, render: (r) => <DeptTag dept={r.dept} /> },
+  // Appointments only lists vehicles that have gated in, so this is "Arrived" (a not-yet-arrived row would read "Expected").
+  customerStatus: { header: "Customer Status", weight: 12, render: (r) => r.arrivedAt !== undefined ? <Pill tone="green">Arrived</Pill> : <Pill tone="grey">Expected</Pill> },
   jcOpenedDate: { header: "JC Opened Date", weight: 15, className: "font-mono", render: (r) => fmtDateTime(r.jcOpenedAt) },
 };
 

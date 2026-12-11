@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 // Soft status chips (light background, strong text).
 const TONES = {
   green: "bg-[#e6f6ec] text-[#16794a]",
-  red: "bg-[#fdecec] text-[#c0262d]",
   amber: "bg-[#fff3df] text-[#a86200]",
   blue: "bg-[#e7f0fd] text-[#1c5fc0]",
   grey: "bg-[#eef0f4] text-[#566070]",
