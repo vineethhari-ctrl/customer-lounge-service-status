@@ -43,8 +43,8 @@ export type ScreenId = "appointments" | "walkins" | "status";
 export interface ColumnSpec { id: string; header?: string; weight?: number }
 
 export const COLUMNS: Record<ScreenId, ColumnSpec[]> = {
-  appointments: [{ id: "no" }, { id: "apptTime" }, { id: "gateIn" }, { id: "regNo" }, { id: "model" }, { id: "customer" }, { id: "advisor" }, { id: "visitReason" }],
-  walkins: [{ id: "no" }, { id: "gateIn" }, { id: "regNo" }, { id: "model" }, { id: "customer" }, { id: "advisor" }, { id: "visitReason" }],
+  appointments: [{ id: "no" }, { id: "apptTime" }, { id: "gateIn" }, { id: "regNo" }, { id: "model" }, { id: "advisor" }, { id: "visitReason" }],
+  walkins: [{ id: "no" }, { id: "gateIn" }, { id: "regNo" }, { id: "model" }, { id: "advisor" }, { id: "visitReason" }],
   status: [
     { id: "regNo" }, { id: "model" }, { id: "visitReason" }, { id: "advisor" }, { id: "jcOpenedDate" },
     ...STAGES.map((s) => ({ id: `stage:${s}` })),
