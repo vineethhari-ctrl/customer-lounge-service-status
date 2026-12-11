@@ -1,70 +1,38 @@
 // Business rules for the screens. Kept in one file so BU can review them.
-import { APPOINTMENT_LATE_MINUTES, MILESTONES } from "./config";
-import type { Appointment, BayJob, LoungeVehicle } from "./data/types";
-
-const MIN = 60_000;
-
-export type BayStatus = "Yet to start" | "WIP" | "Done";
-
-// Status column: from the actual start/end time stamps.
-export function bayStatus(j: BayJob): BayStatus {
-  if (j.actualEnd !== undefined) return "Done";
-  if (j.actualStart !== undefined) return "WIP";
-  return "Yet to start";
-}
-
-// Elapsed time = current time - actual start (frozen at actual end once Done).
-export function elapsedMs(j: BayJob, now: number): number | undefined {
-  if (j.actualStart === undefined) return undefined;
-  return (j.actualEnd ?? now) - j.actualStart;
-}
-
-// Time column (assumption, to confirm with BU):
-//  - Yet to start: Delayed once the planned start time has passed.
-//  - WIP:          Delayed once the planned end time has passed.
-//  - Done:         Delayed if it finished after the planned end time.
-export function timeStatus(j: BayJob, now: number): { delayed: boolean; minutes: number } {
-  const s = bayStatus(j);
-  const ref = s === "Yet to start" ? j.planStart : j.planEnd;
-  const at = s === "Done" ? j.actualEnd! : now;
-  const late = Math.floor((at - ref) / MIN);
-  return late > 0 ? { delayed: true, minutes: late } : { delayed: false, minutes: 0 };
-}
-
-export type AppointmentStatus = "Arrived" | "Expected" | "Late";
-export function appointmentStatus(a: Appointment, now: number): AppointmentStatus {
-  if (a.arrivedAt !== undefined) return "Arrived";
-  return now > a.slot + APPOINTMENT_LATE_MINUTES * MIN ? "Late" : "Expected";
-}
-
-export type LoungeStatus = "Ready" | "On time" | "Delayed";
-export function loungeStatus(v: LoungeVehicle, now: number): LoungeStatus {
-  if (v.stage >= MILESTONES[v.dept].length - 1) return "Ready";
-  return now > v.edt ? "Delayed" : "On time";
-}
+import { DMS_STAGE_MAP, STAGES } from "./config";
+import type { LoungeVehicle } from "./data/types";
 
 export function isSameDay(a: number, b: number): boolean {
   const x = new Date(a), y = new Date(b);
   return x.getFullYear() === y.getFullYear() && x.getMonth() === y.getMonth() && x.getDate() === y.getDate();
 }
 
-export function fmtTime(ms: number | undefined): string {
+// Screen stage (index into STAGES) for a DMS stage name. Unknown names fall back to the first stage.
+export function stageIndex(dmsStage: string | undefined): number {
+  const name = DMS_STAGE_MAP[(dmsStage ?? "").trim().toLowerCase()];
+  const i = STAGES.indexOf(name);
+  return i < 0 ? 0 : i;
+}
+export const isReady = (dmsStage: string | undefined) => stageIndex(dmsStage) === STAGES.length - 1;
+
+// Which vehicles Vehicle Status shows (BU, 11 Dec). PTD = promised delivery date.
+//  - PTD is today                      -> show (whatever the visit date: today or an earlier day)
+//  - visit date is today, PTD not set  -> show
+//  - visit date is today, PTD another day -> hide
+//  - visit date is an earlier day, PTD not today -> hide
+export function showInStatus(v: Pick<LoungeVehicle, "visitDate" | "ptd">, now: number): boolean {
+  if (v.ptd !== undefined && v.ptd !== null) return isSameDay(v.ptd, now);
+  return isSameDay(v.visitDate, now);
+}
+
+export function fmt12(ms: number | undefined): string {
+  if (ms === undefined) return "—";
+  return new Date(ms).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
+}
+
+// "11 Dec, 09:40 AM"
+export function fmtDateTime(ms: number | undefined): string {
   if (ms === undefined) return "—";
   const d = new Date(ms);
-  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-}
-
-export function fmtDuration(ms: number | undefined): string {
-  if (ms === undefined) return "—";
-  const m = Math.max(0, Math.floor(ms / MIN));
-  return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
-}
-
-export function fmtLate(minutes: number): string {
-  return minutes >= 60 ? `+${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m` : `+${minutes}m`;
-}
-
-// 12-hour clock for customer-facing times, e.g. "09:20 AM".
-export function fmt12(ms: number): string {
-  return new Date(ms).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
+  return `${d.toLocaleDateString("en-GB", { day: "2-digit", month: "short" })}, ${fmt12(ms)}`;
 }

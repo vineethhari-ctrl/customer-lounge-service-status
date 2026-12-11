@@ -1,7 +1,7 @@
 // Sandbox data source. Generates a believable "today" relative to the current time and
 // moves jobs forward on every refresh, so the screens look live without a DMS.
 // All names and number plates are sandbox data.
-import { BAY_GROUPS, MILESTONES, type Dept } from "../config";
+import { BAY_GROUPS, type Dept } from "../config";
 import type { Bay, BayJob, DataSource, LoungeVehicle, Snapshot } from "./types";
 
 const MIN = 60_000;
@@ -55,7 +55,12 @@ interface Visit {
   advisor: string;
   dept: Dept;
   jobType: string;
+  kind: "appt" | "walkin" | "carry"; // appointment today / walk-in today / still here from an earlier day
   slot: number;            // appointment time
+  visitDate: number;       // reporting (visit) date
+  ptd?: number;            // promised delivery (PTD); undefined = not set
+  jcAfter: number;         // minutes after gate-in that the job card is opened
+  fixedStage?: string;     // DMS stage for cars with no bay job
   arrivedAt?: number;      // gate-in time
   job?: BayJob;            // bay allocation and plan/actual times (if allocated)
   estimatePending: boolean; // bodyshop only: customer has not approved the estimate yet
@@ -90,10 +95,19 @@ export function createMockSource(seed = 20261120): DataSource {
       }),
     );
 
+    const day = new Date(now); day.setHours(0, 0, 0, 0);
+    const today0 = day.getTime();
+    const DAY = 24 * 60 * MIN;
     const newVisit = (dept: Dept): Omit<Visit, "slot"> => ({
+      kind: "appt", visitDate: today0, jcAfter: Math.round(between(8, 25)),
       regNo: nextReg(), model: pick(MODELS), customer: nextCustomer(), advisor: pick(ADVISORS), dept,
       jobType: pick(dept === "BODYSHOP" ? BODY_JOBS : MECH_JOBS), estimatePending: false,
     });
+    // PTD for a car with no bay job: about a third not set yet, most today, a few promised for tomorrow.
+    const looseVisitPtd = (from: number): number | undefined => {
+      const roll = rnd();
+      return roll < 0.35 ? undefined : roll < 0.85 ? round(from + between(240, 360) * MIN, 15) : today0 + DAY + 12 * 60 * MIN;
+    };
 
     visits = [];
     // Vehicles allocated to a bay.
@@ -120,24 +134,41 @@ export function createMockSource(seed = 20261120): DataSource {
       let arrivedAt: number | undefined;
       if (job.actualStart !== undefined) arrivedAt = Math.min(slot + between(-10, 10) * MIN, job.actualStart - 5 * MIN);
       else if (slot <= now) arrivedAt = Math.min(now, slot + between(-10, 10) * MIN);
-      visits.push({ ...v, slot, arrivedAt, job, estimatePending: isBody && job.actualStart === undefined && rnd() < 0.5 });
+      const roll = rnd(); // PTD: from the bay plan, a few not set yet, a few promised for tomorrow
+      const ptd = roll < 0.1 ? undefined : roll < 0.2 ? today0 + DAY + 12 * 60 * MIN : Math.ceil((job.planEnd + 45 * MIN) / (15 * MIN)) * 15 * MIN;
+      visits.push({ ...v, slot, arrivedAt, job, ptd, estimatePending: isBody && job.actualStart === undefined && rnd() < 0.5 });
     }
     // Arrived, waiting for a bay.
     for (let i = 0; i < 3; i++) {
       const v = newVisit(rnd() < 0.7 ? "MECHANICAL" : "BODYSHOP");
       const slot = round(now - between(10, 40) * MIN, 5);
-      visits.push({ ...v, slot, arrivedAt: Math.min(now, slot + between(-5, 10) * MIN) });
+      visits.push({ ...v, slot, ptd: looseVisitPtd(slot), arrivedAt: Math.min(now, slot + between(-5, 10) * MIN) });
     }
     // Appointment time passed, customer not here yet (shows as "Late").
     for (let i = 0; i < 2; i++) {
       const v = newVisit(rnd() < 0.75 ? "MECHANICAL" : "BODYSHOP");
-      visits.push({ ...v, slot: round(now - between(25, 60) * MIN, 5) });
+      const slot = round(now - between(25, 60) * MIN, 5);
+      visits.push({ ...v, slot, ptd: looseVisitPtd(slot) });
     }
     // Appointments later today (not arrived yet, no bay yet).
     for (let i = 0; i < 6; i++) {
       const v = newVisit(rnd() < 0.75 ? "MECHANICAL" : "BODYSHOP");
-      visits.push({ ...v, slot: round(now + between(20, 300) * MIN, 15) });
+      const slot = round(now + between(20, 300) * MIN, 15);
+      visits.push({ ...v, slot, ptd: looseVisitPtd(slot) });
     }
+    // Walk-ins: gated in today without an appointment.
+    for (let i = 0; i < 5; i++) {
+      const v = newVisit(rnd() < 0.8 ? "MECHANICAL" : "BODYSHOP");
+      const at = round(now - between(5, 100) * MIN, 5);
+      visits.push({ ...v, kind: "walkin", slot: at, arrivedAt: at, ptd: looseVisitPtd(at), fixedStage: rnd() < 0.5 ? "Vehicle received" : "JC opened" });
+    }
+    // Still in the workshop from an earlier day: shown only if the PTD is today (the last one is promised for tomorrow).
+    ["WIP", "Final inspection", "Washing", "Jobs & parts added"].forEach((stage, i) => {
+      const v = newVisit(rnd() < 0.8 ? "MECHANICAL" : "BODYSHOP");
+      const at = today0 - between(14, 20) * 60 * MIN;
+      const ptd = i < 3 ? Math.min(round(now + between(30, 240) * MIN, 15), today0 + DAY - 15 * MIN) : today0 + DAY + 12 * 60 * MIN;
+      visits.push({ ...v, kind: "carry", visitDate: today0 - DAY, slot: at, arrivedAt: at, ptd, fixedStage: stage });
+    });
     initialised = true;
   }
 
@@ -156,23 +187,26 @@ export function createMockSource(seed = 20261120): DataSource {
     }
   }
 
+  // Stage name as the DMS would send it. "Jobs & parts added" is what some cars show once they are ready (BU: counts as Ready for Delivery).
   function toLounge(v: Visit, now: number): LoungeVehicle {
-    const stages = MILESTONES[v.dept];
-    const idx = (name: string) => stages.indexOf(name);
     const j = v.job;
-    let stage: number;
-    if (!j) stage = idx("Gate In");
-    else if (j.actualEnd !== undefined) stage = now - j.actualEnd < 40 * MIN ? idx("Washing") : idx("Ready for Delivery");
-    else if (j.actualStart !== undefined) stage = idx("In Bay (WIP)");
-    else stage = v.estimatePending ? idx("Estimate Approval") : idx("Job Card");
-    const edt = j
-      ? Math.ceil((j.planEnd + 45 * MIN) / (15 * MIN)) * 15 * MIN
-      : round((v.arrivedAt ?? v.slot) + between(240, 360) * MIN, 15);
-    return { regNo: v.regNo, model: v.model, customer: v.customer, advisor: v.advisor, dept: v.dept, jobType: v.jobType, stage, edt };
+    const arrived = v.arrivedAt!;
+    const jcAt = j?.actualStart !== undefined ? Math.min(arrived + v.jcAfter * MIN, j.actualStart - MIN) : arrived + v.jcAfter * MIN;
+    let dmsStage: string;
+    if (v.fixedStage) dmsStage = v.fixedStage;
+    else if (j?.actualEnd !== undefined) {
+      const since = now - j.actualEnd;
+      dmsStage = since < 12 * MIN ? "Final inspection" : since < 35 * MIN ? "Washing" : v.regNo.charCodeAt(v.regNo.length - 1) % 2 ? "Jobs & parts added" : "Ready for delivery";
+    } else if (j?.actualStart !== undefined) dmsStage = "WIP";
+    else dmsStage = now >= jcAt ? "JC opened" : "Vehicle received";
+    const opened = dmsStage.toLowerCase() !== "vehicle received";
+    const jcOpenedAt = !opened ? undefined : v.fixedStage ? Math.min(now, arrived + 15 * MIN) : jcAt;
+    return {
+      regNo: v.regNo, model: v.model, customer: v.customer, advisor: v.advisor, dept: v.dept, jobType: v.jobType,
+      dmsStage, visitDate: v.visitDate, ptd: v.ptd, arrivedAt: arrived, jcOpenedAt,
+      extra: v.job ? { bay: v.job.bayId } : {},
+    };
   }
-
-  // EDT of vehicles without a bay is fixed once, so it does not jump on every refresh.
-  const fixedEdt = new Map<string, number>();
 
   return {
     name: "Sandbox data",
@@ -180,18 +214,15 @@ export function createMockSource(seed = 20261120): DataSource {
       if (!initialised) init(now);
       else simulate(now);
       const arrived = visits.filter((v) => v.arrivedAt !== undefined);
+      const base = (v: Visit) => ({
+        slot: v.slot, regNo: v.regNo, model: v.model, customer: v.customer, advisor: v.advisor, dept: v.dept, jobType: v.jobType,
+      });
       return {
-        bays: bays.map((b) => ({ ...b })),
-        jobs: visits.filter((v) => v.job).map((v) => ({ ...v.job! })),
-        appointments: visits.map((v, i) => ({
-          id: `A${i + 1}`, slot: v.slot, regNo: v.regNo, model: v.model, customer: v.customer,
-          advisor: v.advisor, dept: v.dept, jobType: v.jobType, arrivedAt: v.arrivedAt,
-        })),
-        vehicles: arrived.map((v) => {
-          const lv = toLounge(v, now);
-          if (!v.job) { if (!fixedEdt.has(v.regNo)) fixedEdt.set(v.regNo, lv.edt); lv.edt = fixedEdt.get(v.regNo)!; }
-          return lv;
-        }),
+        // Appointments: only vehicles that have gated in.
+        appointments: arrived.filter((v) => v.kind === "appt").map((v, i) => ({ id: `A${i + 1}`, ...base(v), arrivedAt: v.arrivedAt! })),
+        walkIns: arrived.filter((v) => v.kind === "walkin").map((v, i) => ({ id: `W${i + 1}`, ...base(v), arrivedAt: v.arrivedAt! })),
+        // Vehicle Status: every vehicle that is in the workshop (the screen then applies the visit date / PTD rule).
+        vehicles: arrived.map((v) => toLounge(v, now)),
         fetchedAt: now,
       };
     },

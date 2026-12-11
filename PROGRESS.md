@@ -94,3 +94,12 @@ Full redesign from BU's whiteboard and notebook photos, waiting for the user's g
 - DMS: which system, API access, how plan and actual times are recorded.
 - Is a real login needed, or is the once-a-day mock enough for TVs?
 - `package.json` name is still `react-example`.
+
+## Version 2 changes of 11 Dec (branch `feature/version-2-changes`, NOT on main, not live)
+Built on Version 2 (light tables, Bay group names). BU points: Appointments shows only gated-in vehicles; Walk-in screen back;
+Department, Status and Customer (Vehicle Status) columns and the top summary counts removed; Registration first, then Model;
+stages Vehicle Received, JC Opened (new, with a JC Opened Date column), WIP, Final Inspection, Washing, Ready for Delivery
+("Jobs & parts added" counts as Ready for Delivery, `DMS_STAGE_MAP`); Works Manager view and login removed.
+Vehicle Status rule (`showInStatus`, PTD = promised delivery date): PTD today -> show (any visit date); visit today and PTD not set -> show;
+visit today and PTD another day -> hide; earlier visit and PTD not today -> hide (BU did not say; assumed hide).
+Columns are configured in `src/config.ts` `COLUMNS` (add/remove/reorder; a new DMS field = one line + `extra.<id>` from the data source).

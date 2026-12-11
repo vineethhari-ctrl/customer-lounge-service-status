@@ -4,7 +4,7 @@ import { usePager, useRowSpace } from "../hooks";
 export interface Column<T> {
   key: string;
   header: ReactNode;
-  width: string;      // e.g. "w-[10%]"
+  weight: number;    // relative width: the table shares its width in proportion, so any number of columns fits
   className?: string; // cell styling (not applied to the header)
   render: (row: T) => ReactNode;
 }
@@ -28,12 +28,13 @@ export function DataTable<T>({ columns, rows, rowKey, rowClassName, empty, count
   const pageCount = Math.max(1, Math.ceil(rows.length / maxPerPage));
   const perPage = Math.max(1, Math.ceil(rows.length / pageCount));
   const { pageItems, page, pages } = usePager(rows, perPage);
+  const total = columns.reduce((a, c) => a + c.weight, 0);
   return (
     <div ref={ref} className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-card shadow-card">
       <table className="w-full table-fixed border-collapse">
         <thead>
           <tr className="h-[2.4rem] border-b border-line bg-head text-left text-[0.85rem] font-semibold leading-tight text-ink">
-            {columns.map((c) => <th key={c.key} className={`px-3 ${c.width}`}>{c.header}</th>)}
+            {columns.map((c) => <th key={c.key} className="px-3" style={{ width: `${(c.weight / total) * 100}%` }}>{c.header}</th>)}
           </tr>
         </thead>
         <tbody className="text-ink-2">
@@ -52,7 +53,7 @@ export function DataTable<T>({ columns, rows, rowKey, rowClassName, empty, count
         <span>{countLabel}</span>
         {pages > 1 && (
           <span className="flex items-center gap-2">
-            Showing {page * perPage + 1}–{Math.min(rows.length, (page + 1) * perPage)} of {rows.length} · summary counts cover all {rows.length} · page {page + 1} of {pages}
+            Showing {page * perPage + 1}–{Math.min(rows.length, (page + 1) * perPage)} of {rows.length} · page {page + 1} of {pages}
             {Array.from({ length: pages }, (_, i) => (
               <span key={i} className={`inline-block h-2 w-2 rounded-full ${i === page ? "bg-brand" : "bg-line"}`} />
             ))}

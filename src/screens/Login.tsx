@@ -1,9 +1,8 @@
 import { useState } from "react";
-import { RECEPTIONIST, WORKS_MANAGER, type PortalUser, type Role } from "../session";
+import { RECEPTIONIST, type PortalUser, type Role } from "../session";
 
 // Mock login (no real authentication yet). A login lasts for the rest of the day on this device.
-// A link with ?role=frontoffice shows only the Receptionist button (for the TV bit.ly link).
-export function Login({ onLogin, onlyRole }: { onLogin: (user: PortalUser) => void; onlyRole: Role | null }) {
+export function Login({ onLogin, onlyRole }: { onLogin: (user: PortalUser) => void; onlyRole?: Role | null }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const input = "w-full rounded-lg border border-line bg-card px-3 py-2.5 text-[0.95rem] text-ink outline-none transition focus:border-brand focus:ring-2 focus:ring-brand-soft";
@@ -23,18 +22,10 @@ export function Login({ onLogin, onlyRole }: { onLogin: (user: PortalUser) => vo
           <label className="mb-1 block text-[0.8rem] font-semibold text-ink-2">Password</label>
           <input className={`${input} mb-6`} type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" autoComplete="current-password" />
           <div className="flex flex-col gap-3">
-            {onlyRole !== "WorksManager" && (
-              <button type="button" onClick={() => onLogin(RECEPTIONIST)}
-                className="rounded-full bg-brand px-4 py-3 text-[0.95rem] font-semibold text-white transition hover:bg-[#1859b3]">
-                Customer Lounge · Receptionist
-              </button>
-            )}
-            {onlyRole !== "Receptionist" && (
-              <button type="button" onClick={() => onLogin(WORKS_MANAGER)}
-                className="rounded-full border border-brand bg-card px-4 py-3 text-[0.95rem] font-semibold text-brand transition hover:bg-brand-soft">
-                Workshop Board · Works Manager
-              </button>
-            )}
+            <button type="button" onClick={() => onLogin(RECEPTIONIST)}
+              className="rounded-full bg-brand px-4 py-3 text-[0.95rem] font-semibold text-white transition hover:bg-[#1859b3]">
+              Customer Lounge · Receptionist
+            </button>
           </div>
           <p className="mb-0 mt-6 text-[0.78rem] leading-relaxed text-ink-3">
             You only need to sign in once a day: the login lasts until midnight on this device.

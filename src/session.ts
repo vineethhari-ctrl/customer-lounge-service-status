@@ -1,10 +1,9 @@
 // Mock login (no real authentication yet). BU: log in only once a day, so the login is kept until midnight.
-export type Role = "Receptionist" | "WorksManager";
+export type Role = "Receptionist";
 export interface PortalUser { role: Role; name: string; username: string }
 
 export const RECEPTIONIST: PortalUser = { role: "Receptionist", name: "Priya Sharma", username: "REC_DELHI_01" };
-export const WORKS_MANAGER: PortalUser = { role: "WorksManager", name: "Neeraj Patel", username: "NP7_3007960" };
-export const ROLE_LABEL: Record<Role, string> = { Receptionist: "Receptionist", WorksManager: "Works Manager" };
+export const ROLE_LABEL: Record<Role, string> = { Receptionist: "Receptionist" };
 
 const KEY = "tml-service-status-daily-login";
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -31,10 +30,4 @@ export function saveUser(user: PortalUser | null) {
     if (user) localStorage.setItem(KEY, JSON.stringify(memory));
     else localStorage.removeItem(KEY);
   } catch { /* storage blocked or full: the in-memory login is used */ }
-}
-
-// TV / bit.ly link: ?role=frontoffice shows only the Receptionist login.
-export function loginRoleFromLink(): Role | null {
-  const r = new URLSearchParams(window.location.search).get("role");
-  return r === "frontoffice" ? "Receptionist" : r === "worksmanager" ? "WorksManager" : null;
 }
