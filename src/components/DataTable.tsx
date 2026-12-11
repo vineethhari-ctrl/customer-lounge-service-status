@@ -31,10 +31,12 @@ export function DataTable<T>({ columns, rows, rowKey, rowClassName, empty, count
   const total = columns.reduce((a, c) => a + c.weight, 0);
   return (
     <div ref={ref} className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-card shadow-card">
-      <table className="w-full table-fixed border-collapse">
+      {/* On a narrow screen (phone) the table keeps readable column widths and scrolls sideways instead of squeezing every column. */}
+      <div className="min-h-0 flex-1 overflow-x-auto overflow-y-hidden">
+      <table className="w-full table-fixed border-collapse" style={{ minWidth: `${total * 0.95}rem` }}>
         <thead>
           <tr className="h-[2.4rem] border-b border-line bg-head text-left text-[0.85rem] font-semibold leading-tight text-ink">
-            {columns.map((c) => <th key={c.key} className="px-3" style={{ width: `${(c.weight / total) * 100}%` }}>{c.header}</th>)}
+            {columns.map((c) => <th key={c.key} className="px-3 align-middle" style={{ width: `${(c.weight / total) * 100}%` }}>{c.header}</th>)}
           </tr>
         </thead>
         <tbody className="text-ink-2">
@@ -49,7 +51,8 @@ export function DataTable<T>({ columns, rows, rowKey, rowClassName, empty, count
           )}
         </tbody>
       </table>
-      <div className="mt-auto flex h-[2rem] shrink-0 items-center justify-between border-t border-line px-3 text-[0.85rem] text-ink-3">
+      </div>
+      <div className="flex min-h-[2rem] shrink-0 flex-wrap items-center justify-between gap-x-4 border-t border-line px-3 text-[0.85rem] text-ink-3">
         <span>{countLabel}</span>
         {pages > 1 && (
           <span className="flex items-center gap-2">

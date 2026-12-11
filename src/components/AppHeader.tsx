@@ -9,7 +9,7 @@ export function AppHeader({ context, name, role, updatedAt, onSignOut }: {
   const d = new Date(now);
   const initials = name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
   return (
-    <header className="flex shrink-0 items-center gap-4 border-b border-line bg-card px-6 py-2 shadow-card">
+    <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-line bg-card px-6 py-2 shadow-card">
       <div className="flex items-center gap-3 whitespace-nowrap">
         <span className="text-[1.2rem] font-extrabold tracking-[0.08em] text-ink">TATA MOTORS</span>
         <span className="h-6 w-px bg-line" />

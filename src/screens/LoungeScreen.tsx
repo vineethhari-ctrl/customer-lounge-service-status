@@ -78,7 +78,7 @@ export function LoungeScreen({ user, onSignOut }: { user: { name: string; role: 
         </FilterBar>
         <DataTable key={tab} columns={columns} rows={rows} rowKey={(r) => r.regNo} rowRem={LOUNGE_ROW_REM} empty={text.empty} countLabel={text.count} />
       </main>
-      <footer className="flex shrink-0 items-center justify-between px-6 pb-1.5 text-[0.78rem] text-ink-3">
+      <footer className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 px-6 pb-1.5 text-[0.78rem] text-ink-3">
         <span>Data: {dataSource.name}{error ? <span className="ml-2 text-kpi-amber">· last refresh failed</span> : null}</span>
         <span>{text.foot}</span>
         <span>Next refresh in {nextIn}s</span>
